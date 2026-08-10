@@ -14,6 +14,7 @@ try:
     print("Trying to fetch the data from database")
     df_currencies = pd.read_sql("SELECT * FROM currency_df", connection)
     df_dates = pd.read_sql("SELECT * FROM dates_df", connection)
+    df_dxy_index = pd.read_sql("SELECT * FROM dxy_df", connection)
     print("Successful")
 except Exception:
     print("Run the file named 'fetch_data.py' to create a database.")
@@ -68,29 +69,50 @@ t_test_em_cut = ttest_1samp(em_currency_return_cut, 0)
 print(
     f"P value for average EM currencies returns post cut: {t_test_em_cut.pvalue}")
 
-# series_list = [df_brl, df_zar, df_inr, df_mxn]
-# labels = ["BRL", "ZAR", "INR", "MXN"]
+series_list = [df_brl, df_zar, df_inr, df_mxn]
+labels = ["BRL", "ZAR", "INR", "MXN"]
 
+df_dxy_index["Date"] = pd.to_datetime(df_dxy_index["Date"])
+df_dxy_index.set_index("Date", inplace=True)
 
-# fig, axes = plt.subplots(nrows=4, ncols=1, figsize=(14, 12), sharex=True)
+dxy_hike = get_window_returns(df_dates_hike, df_dxy_index["DXY"])
+dxy_cut = get_window_returns(df_dates_cut, df_dxy_index["DXY"])
 
-# for ax, series, label in zip(axes, series_list, labels):
-#     ax.plot(series.index, series.values, color="black", linewidth=1)
+print(f"DXY hike: {np.mean(dxy_hike)}, p={ttest_1samp(dxy_hike, 0).pvalue}")
+print(f"DXY cut: {np.mean(dxy_cut)}, p={ttest_1samp(dxy_cut, 0).pvalue}")
 
-#     for date in df_dates_hike:
-#         ax.axvline(x=date, color="green", linestyle="--",
-#                    linewidth=1, alpha=0.5)
+hike_averages = {
+    "BRL": np.mean(brl_hike),
+    "ZAR": np.mean(zar_hike),
+    "INR": np.mean(inr_hike),
+    "MXN": np.mean(mxn_hike),
+}
+print(hike_averages)
 
-#     for date in df_dates_cut:
-#         ax.axvline(x=date, color="red", linestyle="--", linewidth=1, alpha=0.5)
+ranking = sorted(hike_averages.items(), key=lambda item: item[1])
+print(ranking)
 
-#     ax.set_title(f"USD/{label}", fontsize=11, fontweight="bold", loc="left")
-#     ax.set_ylabel("Rate")
+# Matplotlib
 
-# fig.suptitle("EM Currencies vs USD Around Fed Rate Decisions (green = hike, red = cut)",
-#              fontsize=14, fontweight="bold")
+fig, axes = plt.subplots(nrows=4, ncols=1, figsize=(14, 12), sharex=True)
 
-# plt.tight_layout()
-# plt.savefig(os.path.join(folder, "em_currencies.png"),
-#             dpi=150, bbox_inches="tight")
+for ax, series, label in zip(axes, series_list, labels):
+    ax.plot(series.index, series.values, color="black", linewidth=1)
+
+    for date in df_dates_hike:
+        ax.axvline(x=date, color="green", linestyle="--",
+                   linewidth=1, alpha=0.5)
+
+    for date in df_dates_cut:
+        ax.axvline(x=date, color="red", linestyle="--", linewidth=1, alpha=0.5)
+
+    ax.set_title(f"USD/{label}", fontsize=11, fontweight="bold", loc="left")
+    ax.set_ylabel("Rate")
+
+fig.suptitle("EM Currencies vs USD Around Fed Rate Decisions (green = hike, red = cut)",
+             fontsize=14, fontweight="bold")
+
+plt.tight_layout()
+plt.savefig(os.path.join(folder, "em_currencies.png"),
+            dpi=150, bbox_inches="tight")
 # plt.show()
